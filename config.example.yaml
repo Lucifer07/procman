@@ -1,0 +1,22 @@
+processes:
+  - name: example-service
+    command: /usr/bin/python3 -m http.server 8000
+    working_dir: /tmp
+    autorestart: true
+    max_restarts: 5
+    restart_delay: 5
+    env:
+      PORT: "8000"
+      ENV: production
+    group: web-services
+
+  - name: worker-service
+    command: ./worker --config config.json
+    working_dir: /app
+    autorestart: true
+    max_restarts: 3
+    restart_delay: 10
+    env:
+      WORKER_ID: "1"
+      LOG_LEVEL: info
+    group: workers

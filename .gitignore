@@ -1,0 +1,7 @@
+*.db
+*.log
+logs/
+procman
+tmp/
+dist/
+node_modules/

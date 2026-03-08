@@ -1,0 +1,506 @@
+{{define "dashboard.html"}}
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ProcMan - Energy Dashboard</title>
+    <script src="https://unpkg.com/htmx.org@1.9.10"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        tesla: {
+                            bg: '#0b0f19',
+                            dark: '#0d1221',
+                            card: '#111827',
+                            electric: '#00d4ff',
+                            blue: '#2563eb',
+                            cyan: '#06b6d4',
+                            violet: '#8b5cf6',
+                            success: '#10b981',
+                            warning: '#f59e0b',
+                            danger: '#ef4444'
+                        }
+                    },
+                    animation: {
+                        'pulse-glow': 'pulse-glow 2s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+                        'energy': 'energy 2s linear infinite'
+                    },
+                    keyframes: {
+                        'pulse-glow': {
+                            '0%, 100%': { opacity: '1', boxShadow: '0 0 20px rgba(0, 212, 255, 0.5)' },
+                            '50%': { opacity: '0.8', boxShadow: '0 0 10px rgba(0, 212, 255, 0.3)' }
+                        },
+                        'energy': {
+                            '0%': { backgroundPosition: '0% 50%' },
+                            '100%': { backgroundPosition: '200% 50%' }
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;500;600;700&family=Rajdhani:wght@300;400;500;600;700&display=swap');
+
+        body {
+            font-family: 'Rajdhani', sans-serif;
+            background: #0b0f19;
+            background-image:
+                radial-gradient(ellipse at top, rgba(0, 212, 255, 0.05) 0%, transparent 50%),
+                radial-gradient(ellipse at bottom, rgba(139, 92, 246, 0.05) 0%, transparent 50%);
+        }
+
+        .font-tech { font-family: 'Orbitron', sans-serif; }
+
+        .glass-panel {
+            background: rgba(17, 24, 39, 0.6);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(0, 212, 255, 0.2);
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
+        }
+
+
+        .energy-line {
+            height: 2px;
+            background: linear-gradient(90deg, transparent, #00d4ff, #8b5cf6, #00d4ff, transparent);
+            animation: energy 2s linear infinite;
+        }
+
+        .nav-item {
+            position: relative;
+            transition: all 0.3s ease;
+        }
+
+        .nav-item::before {
+            content: '';
+            position: absolute;
+            left: 0;
+            top: 0;
+            bottom: 0;
+            width: 3px;
+            background: linear-gradient(180deg, #00d4ff, #8b5cf6);
+            transform: scaleY(0);
+            transition: transform 0.3s ease;
+        }
+
+        .nav-item:hover::before,
+        .nav-item.active::before {
+            transform: scaleY(1);
+        }
+
+        .scrollbar-tech::-webkit-scrollbar {
+            width: 8px;
+        }
+
+        .scrollbar-tech::-webkit-scrollbar-track {
+            background: rgba(17, 24, 39, 0.5);
+        }
+
+        .scrollbar-tech::-webkit-scrollbar-thumb {
+            background: linear-gradient(180deg, #00d4ff, #8b5cf6);
+            border-radius: 4px;
+        }
+
+        .status-running {
+            background: linear-gradient(135deg, rgba(16, 185, 129, 0.2) 0%, rgba(6, 182, 212, 0.2) 100%);
+            border: 1px solid rgba(16, 185, 129, 0.5);
+            color: #10b981;
+            box-shadow: 0 0 10px rgba(16, 185, 129, 0.3);
+        }
+
+        .status-stopped {
+            background: linear-gradient(135deg, rgba(107, 114, 128, 0.2) 0%, rgba(75, 85, 99, 0.2) 100%);
+            border: 1px solid rgba(107, 114, 128, 0.5);
+            color: #9ca3af;
+            box-shadow: 0 0 10px rgba(107, 114, 128, 0.2);
+        }
+
+        .status-failed {
+            background: linear-gradient(135deg, rgba(239, 68, 68, 0.2) 0%, rgba(220, 38, 38, 0.2) 100%);
+            border: 1px solid rgba(239, 68, 68, 0.5);
+            color: #ef4444;
+            box-shadow: 0 0 10px rgba(239, 68, 68, 0.3);
+        }
+
+        .status-starting {
+            background: linear-gradient(135deg, rgba(245, 158, 11, 0.2) 0%, rgba(217, 119, 6, 0.2) 100%);
+            border: 1px solid rgba(245, 158, 11, 0.5);
+            color: #f59e0b;
+            box-shadow: 0 0 10px rgba(245, 158, 11, 0.3);
+            animation: pulse-glow 2s infinite;
+        }
+    </style>
+</head>
+<body class="bg-tesla-bg text-gray-100 min-h-screen">
+    <div class="flex h-screen overflow-hidden">
+        <aside class="w-64 glass-panel border-r border-tesla-cyan/20 flex flex-col z-40">
+            <div class="p-6 border-b border-tesla-cyan/20">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-lg bg-gradient-to-br from-tesla-electric to-tesla-violet flex items-center justify-center animate-pulse-glow">
+                        <i class="fas fa-bolt text-white text-xl"></i>
+                    </div>
+                    <div>
+                        <h1 class="text-xl font-bold font-tech text-white">PROC<span class="text-tesla-electric">MAN</span></h1>
+                        <p class="text-xs text-tesla-cyan/70 tracking-wider">APP PROCESS MANAGEMENT</p>
+                    </div>
+                </div>
+            </div>
+
+            <nav class="flex-1 py-6 space-y-2 px-3">
+                <a href="/" class="nav-item active flex items-center gap-4 px-4 py-3 rounded-lg text-white bg-tesla-electric/10 border border-tesla-electric/30">
+                    <div class="w-8 h-8 rounded bg-tesla-electric/20 flex items-center justify-center">
+                        <i class="fas fa-chart-line text-tesla-electric"></i>
+                    </div>
+                    <span class="font-medium">Dashboard</span>
+                </a>
+
+                <a href="/processes" class="nav-item flex items-center gap-4 px-4 py-3 rounded-lg text-gray-300 hover:text-white hover:bg-tesla-cyan/10 transition-all group">
+                    <div class="w-8 h-8 rounded bg-tesla-cyan/10 flex items-center justify-center group-hover:bg-tesla-electric/20 transition-all">
+                        <i class="fas fa-server text-tesla-cyan group-hover:text-tesla-electric transition-colors"></i>
+                    </div>
+                    <span class="font-medium">Processes</span>
+                </a>
+
+                <div class="pt-6 pb-2 px-4">
+                    <p class="text-xs text-gray-500 uppercase tracking-wider font-semibold">System Status</p>
+                </div>
+
+                <div class="px-4 space-y-3">
+                    <div class="flex items-center gap-3 p-3 rounded-lg bg-tesla-success/10 border border-tesla-success/30">
+                        <div class="w-2 h-2 rounded-full bg-tesla-success animate-pulse"></div>
+                        <span class="text-sm text-tesla-success">System Online</span>
+                    </div>
+                    <div class="flex items-center gap-3 text-sm text-gray-400">
+                        <i class="fas fa-circle-info text-tesla-cyan/70"></i>
+                        <span>v1.0.0 Tesla Edition</span>
+                    </div>
+                </div>
+            </nav>
+
+            <div class="p-4 border-t border-tesla-cyan/20">
+                <div class="glass-panel rounded-lg p-4">
+                    <div class="flex items-center gap-2 mb-2">
+                        <i class="fas fa-plug text-tesla-electric"></i>
+                        <span class="text-xs text-gray-400">Power Status</span>
+                    </div>
+                    <div class="text-2xl font-bold font-tech text-tesla-electric">
+                        <i class="fas fa-bolt animate-pulse"></i> ACTIVE
+                    </div>
+                </div>
+            </div>
+        </aside>
+
+        <main class="flex-1 overflow-y-auto scrollbar-tech relative">
+            <div class="energy-line fixed top-0 left-64 right-0 z-50"></div>
+            {{template "dashboard-content" .}}
+        </main>
+    </div>
+</body>
+</html>
+{{end}}
+
+{{define "dashboard-content"}}
+<div class="p-8">
+    <div class="mb-8">
+        <div class="flex items-center justify-between">
+            <div>
+                <h2 class="text-4xl font-bold font-tech text-white mb-2">
+                    <i class="fas fa-chart-line text-tesla-electric mr-3"></i>
+                    DASHBOARD
+                </h2>
+                <p class="text-gray-400 text-lg">Real-time system app's metrics and process monitoring</p>
+            </div>
+            <div class="flex items-center gap-4">
+                <div class="glass-panel px-4 py-2 rounded-lg flex items-center gap-2">
+                    <div class="w-2 h-2 rounded-full bg-tesla-success animate-pulse"></div>
+                    <span class="text-sm text-tesla-success font-medium">SYSTEM ONLINE</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- System Metrics -->
+    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8"
+         hx-get="/api/system/metrics"
+         hx-trigger="load, every 3s"
+         hx-swap="innerHTML">
+        <div class="glass-panel rounded-xl p-6 transition-all hover:scale-105 border border-tesla-cyan/20 hover:border-tesla-cyan/40">
+            <div class="flex items-center justify-between">
+                <div class="flex-1">
+                    <div class="flex items-center gap-2 mb-2">
+                        <i class="fas fa-microchip text-tesla-electric"></i>
+                        <p class="text-gray-400 text-sm uppercase tracking-wider">CPU Usage</p>
+                    </div>
+                    <p class="text-3xl font-bold font-tech text-white">--</p>
+                </div>
+                <div class="w-14 h-14 rounded-xl bg-gradient-to-br from-tesla-electric/20 to-tesla-violet/20 flex items-center justify-center animate-pulse-glow">
+                    <i class="fas fa-bolt text-tesla-electric text-2xl"></i>
+                </div>
+            </div>
+            <div class="mt-4 h-1 bg-tesla-dark rounded-full overflow-hidden">
+                <div class="h-full bg-gradient-to-r from-tesla-electric to-tesla-violet animate-pulse" style="width: 0%"></div>
+            </div>
+        </div>
+
+        <div class="glass-panel rounded-xl p-6 transition-all hover:scale-105 border border-tesla-cyan/20 hover:border-tesla-cyan/40">
+            <div class="flex items-center justify-between">
+                <div class="flex-1">
+                    <div class="flex items-center gap-2 mb-2">
+                        <i class="fas fa-memory text-tesla-violet"></i>
+                        <p class="text-gray-400 text-sm uppercase tracking-wider">Memory</p>
+                    </div>
+                    <p class="text-3xl font-bold font-tech text-white">--</p>
+                </div>
+                <div class="w-14 h-14 rounded-xl bg-gradient-to-br from-tesla-violet/20 to-tesla-cyan/20 flex items-center justify-center animate-pulse-glow">
+                    <i class="fas fa-database text-tesla-violet text-2xl"></i>
+                </div>
+            </div>
+            <div class="mt-4 h-1 bg-tesla-dark rounded-full overflow-hidden">
+                <div class="h-full bg-gradient-to-r from-tesla-violet to-tesla-cyan animate-pulse" style="width: 0%"></div>
+            </div>
+        </div>
+
+        <div class="glass-panel rounded-xl p-6 transition-all hover:scale-105 border border-tesla-cyan/20 hover:border-tesla-cyan/40">
+            <div class="flex items-center justify-between">
+                <div class="flex-1">
+                    <div class="flex items-center gap-2 mb-2">
+                        <i class="fas fa-cogs text-tesla-success"></i>
+                        <p class="text-gray-400 text-sm uppercase tracking-wider">Processes</p>
+                    </div>
+                    <p class="text-3xl font-bold font-tech text-white">--</p>
+                </div>
+                <div class="w-14 h-14 rounded-xl bg-gradient-to-br from-tesla-success/20 to-tesla-cyan/20 flex items-center justify-center animate-pulse-glow">
+                    <i class="fas fa-server text-tesla-success text-2xl"></i>
+                </div>
+            </div>
+            <div class="mt-4 h-1 bg-tesla-dark rounded-full overflow-hidden">
+                <div class="h-full bg-gradient-to-r from-tesla-success to-tesla-cyan animate-pulse" style="width: 100%"></div>
+            </div>
+        </div>
+
+        <div class="glass-panel rounded-xl p-6 transition-all hover:scale-105 border border-tesla-cyan/20 hover:border-tesla-cyan/40">
+            <div class="flex items-center justify-between">
+                <div class="flex-1">
+                    <div class="flex items-center gap-2 mb-2">
+                        <i class="fas fa-power-off text-tesla-success"></i>
+                        <p class="text-gray-400 text-sm uppercase tracking-wider">Status</p>
+                    </div>
+                    <p class="text-3xl font-bold font-tech text-tesla-success">ONLINE</p>
+                </div>
+                <div class="w-14 h-14 rounded-xl bg-gradient-to-br from-tesla-success/20 to-tesla-success/30 flex items-center justify-center animate-pulse-glow">
+                    <i class="fas fa-check-circle text-tesla-success text-2xl"></i>
+                </div>
+            </div>
+            <div class="mt-4 flex items-center gap-2">
+                <div class="w-2 h-2 rounded-full bg-tesla-success animate-pulse"></div>
+                <span class="text-xs text-tesla-success">System Operational</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Process List -->
+    <div class="glass-panel rounded-xl overflow-hidden">
+        <div class="p-6 border-b border-tesla-cyan/20 bg-gradient-to-r from-tesla-electric/5 to-transparent">
+            <div class="flex items-center justify-between">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-lg bg-gradient-to-br from-tesla-electric to-tesla-violet flex items-center justify-center">
+                        <i class="fas fa-list text-white"></i>
+                    </div>
+                    <div>
+                        <h3 class="text-xl font-bold font-tech text-white">ACTIVE PROCESSES</h3>
+                        <p class="text-gray-400 text-sm">Real-time process monitoring</p>
+                    </div>
+                </div>
+                <a href="/processes" class="btn-glow bg-tesla-electric/20 border border-tesla-electric/50 text-tesla-electric px-6 py-2 rounded-lg hover:bg-tesla-electric/30 transition-all flex items-center gap-2">
+                    <i class="fas fa-plus"></i>
+                    <span>Manage All</span>
+                </a>
+            </div>
+        </div>
+
+        <div id="process-list"
+             hx-get="/api/processes"
+             hx-trigger="load, every 2s"
+             hx-swap="innerHTML"
+             class="p-6">
+            <div class="flex items-center justify-center py-12">
+                <div class="text-center">
+                    <div class="w-16 h-16 rounded-full bg-tesla-electric/20 flex items-center justify-center mx-auto mb-4 animate-pulse-glow">
+                        <i class="fas fa-circle-notch fa-spin text-tesla-electric text-2xl"></i>
+                    </div>
+                    <p class="text-gray-400">Loading processes...</p>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+document.body.addEventListener('htmx:afterSwap', function(evt) {
+    if (evt.detail.target.id === 'process-list') {
+        const data = JSON.parse(evt.detail.xhr.response);
+        let html = '<div class="overflow-x-auto"><table class="min-w-full transition-opacity duration-300">';
+        html += '<thead><tr class="border-b border-tesla-cyan/20">';
+        html += '<th class="px-6 py-4 text-left text-xs font-semibold text-tesla-electric uppercase tracking-wider">Name</th>';
+        html += '<th class="px-6 py-4 text-left text-xs font-semibold text-tesla-electric uppercase tracking-wider">Status</th>';
+        html += '<th class="px-6 py-4 text-left text-xs font-semibold text-tesla-electric uppercase tracking-wider">PID</th>';
+        html += '<th class="px-6 py-4 text-left text-xs font-semibold text-tesla-electric uppercase tracking-wider">Restarts</th>';
+        html += '<th class="px-6 py-4 text-left text-xs font-semibold text-tesla-electric uppercase tracking-wider">Actions</th>';
+        html += '</tr></thead><tbody>';
+
+        if (data.length === 0) {
+            html += '<tr><td colspan="5" class="px-6 py-12 text-center">';
+            html += '<div class="flex flex-col items-center justify-center">';
+            html += '<div class="w-20 h-20 rounded-full bg-tesla-cyan/10 flex items-center justify-center mb-4">';
+            html += '<i class="fas fa-server text-tesla-cyan text-3xl"></i>';
+            html += '</div>';
+            html += '<p class="text-gray-400 text-lg mb-2">No processes running</p>';
+            html += '<a href="/processes" class="btn-glow bg-tesla-electric/20 border border-tesla-electric/50 text-tesla-electric px-6 py-2 rounded-lg hover:bg-tesla-electric/30 transition-all flex items-center gap-2">';
+            html += '<i class="fas fa-plus"></i><span>Add Process</span></a>';
+            html += '</div></td></tr>';
+        } else {
+            data.forEach((proc, index) => {
+                const statusClass = `status-${proc.status}`;
+                const isRunning = proc.status === 'running';
+
+                html += `<tr class="hover:bg-tesla-cyan/5 transition-all duration-300">
+                    <td class="px-6 py-4">
+                        <a href="/process/${proc.id}" class="flex items-center gap-3 text-white hover:text-tesla-electric transition-colors">
+                            <div class="w-8 h-8 rounded-lg bg-tesla-cyan/10 flex items-center justify-center">
+                                <i class="fas fa-cube text-tesla-cyan"></i>
+                            </div>
+                            <span class="font-medium">${proc.name}</span>
+                        </a>
+                    </td>
+                    <td class="px-6 py-4">
+                        <span class="px-3 py-1 text-xs font-semibold rounded-full ${statusClass} transition-all duration-300">${proc.status.toUpperCase()}</span>
+                    </td>
+                    <td class="px-6 py-4 text-sm text-gray-300 font-mono">${proc.pid || '-'}</td>
+                    <td class="px-6 py-4 text-sm text-gray-300">${proc.restart_count}</td>
+                    <td class="px-6 py-4">
+                        <div class="flex items-center gap-2">
+                            <button onclick="controlProcess(${proc.id}, 'start')"
+                                    ${isRunning ? 'disabled' : ''}
+                                    class="w-8 h-8 rounded-lg bg-tesla-success/20 text-tesla-success ${isRunning ? 'opacity-50 cursor-not-allowed' : 'hover:bg-tesla-success/30 hover:scale-110'} transition-all flex items-center justify-center"
+                                    title="${isRunning ? 'Process is running' : 'Start Process'}">
+                                <i class="fas fa-play text-xs"></i>
+                            </button>
+                            <button onclick="controlProcess(${proc.id}, 'stop')"
+                                    ${!isRunning ? 'disabled' : ''}
+                                    class="w-8 h-8 rounded-lg bg-tesla-danger/20 text-tesla-danger ${!isRunning ? 'opacity-50 cursor-not-allowed' : 'hover:bg-tesla-danger/30 hover:scale-110'} transition-all flex items-center justify-center"
+                                    title="${!isRunning ? 'Process is not running' : 'Stop Process'}">
+                                <i class="fas fa-stop text-xs"></i>
+                            </button>
+                            <button onclick="controlProcess(${proc.id}, 'restart')"
+                                    ${!isRunning ? 'disabled' : ''}
+                                    class="w-8 h-8 rounded-lg bg-tesla-violet/20 text-tesla-violet ${!isRunning ? 'opacity-50 cursor-not-allowed' : 'hover:bg-tesla-violet/30 hover:scale-110'} transition-all flex items-center justify-center"
+                                    title="${!isRunning ? 'Process is not running' : 'Restart Process'}">
+                                <i class="fas fa-redo text-xs"></i>
+                            </button>
+                            <a href="/process/${proc.id}"
+                               class="w-8 h-8 rounded-lg bg-tesla-cyan/20 text-tesla-cyan hover:bg-tesla-cyan/30 hover:scale-110 transition-all flex items-center justify-center"
+                               title="View Details">
+                                <i class="fas fa-eye text-xs"></i>
+                            </a>
+                        </div>
+                    </td>
+                </tr>`;
+            });
+        }
+
+        html += '</tbody></table></div>';
+        evt.detail.target.innerHTML = html;
+    }
+
+    if (evt.detail.xhr.responseURL.includes('/system/metrics')) {
+        const metrics = JSON.parse(evt.detail.xhr.response);
+        evt.detail.target.innerHTML = `
+            <div class="glass-panel rounded-xl p-6 transition-all hover:scale-105 border border-tesla-cyan/20 hover:border-tesla-cyan/40">
+                <div class="flex items-center justify-between">
+                    <div class="flex-1">
+                        <div class="flex items-center gap-2 mb-2">
+                            <i class="fas fa-microchip text-tesla-electric"></i>
+                            <p class="text-gray-400 text-sm uppercase tracking-wider">CPU Usage</p>
+                        </div>
+                        <p class="text-3xl font-bold font-tech text-white">${metrics.cpu_percent.toFixed(1)}%</p>
+                    </div>
+                    <div class="w-14 h-14 rounded-xl bg-gradient-to-br from-tesla-electric/20 to-tesla-violet/20 flex items-center justify-center animate-pulse-glow">
+                        <i class="fas fa-bolt text-tesla-electric text-2xl"></i>
+                    </div>
+                </div>
+                <div class="mt-4 h-1 bg-tesla-dark rounded-full overflow-hidden">
+                    <div class="h-full bg-gradient-to-r from-tesla-electric to-tesla-violet animate-pulse" style="width: ${metrics.cpu_percent}%"></div>
+                </div>
+            </div>
+            <div class="glass-panel rounded-xl p-6 transition-all hover:scale-105 border border-tesla-cyan/20 hover:border-tesla-cyan/40">
+                <div class="flex items-center justify-between">
+                    <div class="flex-1">
+                        <div class="flex items-center gap-2 mb-2">
+                            <i class="fas fa-memory text-tesla-violet"></i>
+                            <p class="text-gray-400 text-sm uppercase tracking-wider">Memory</p>
+                        </div>
+                        <p class="text-3xl font-bold font-tech text-white">${metrics.memory_percent.toFixed(1)}%</p>
+                    </div>
+                    <div class="w-14 h-14 rounded-xl bg-gradient-to-br from-tesla-violet/20 to-tesla-cyan/20 flex items-center justify-center animate-pulse-glow">
+                        <i class="fas fa-database text-tesla-violet text-2xl"></i>
+                    </div>
+                </div>
+                <div class="mt-4 h-1 bg-tesla-dark rounded-full overflow-hidden">
+                    <div class="h-full bg-gradient-to-r from-tesla-violet to-tesla-cyan animate-pulse" style="width: ${metrics.memory_percent}%"></div>
+                </div>
+            </div>
+            <div class="glass-panel rounded-xl p-6 transition-all hover:scale-105 border border-tesla-cyan/20 hover:border-tesla-cyan/40">
+                <div class="flex items-center justify-between">
+                    <div class="flex-1">
+                        <div class="flex items-center gap-2 mb-2">
+                            <i class="fas fa-cogs text-tesla-success"></i>
+                            <p class="text-gray-400 text-sm uppercase tracking-wider">Processes</p>
+                        </div>
+                        <p class="text-3xl font-bold font-tech text-white">${metrics.process_count}</p>
+                    </div>
+                    <div class="w-14 h-14 rounded-xl bg-gradient-to-br from-tesla-success/20 to-tesla-cyan/20 flex items-center justify-center animate-pulse-glow">
+                        <i class="fas fa-server text-tesla-success text-2xl"></i>
+                    </div>
+                </div>
+                <div class="mt-4 h-1 bg-tesla-dark rounded-full overflow-hidden">
+                    <div class="h-full bg-gradient-to-r from-tesla-success to-tesla-cyan animate-pulse" style="width: 100%"></div>
+                </div>
+            </div>
+            <div class="glass-panel rounded-xl p-6 transition-all hover:scale-105 border border-tesla-cyan/20 hover:border-tesla-cyan/40">
+                <div class="flex items-center justify-between">
+                    <div class="flex-1">
+                        <div class="flex items-center gap-2 mb-2">
+                            <i class="fas fa-power-off text-tesla-success"></i>
+                            <p class="text-gray-400 text-sm uppercase tracking-wider">Status</p>
+                        </div>
+                        <p class="text-3xl font-bold font-tech text-tesla-success">ONLINE</p>
+                    </div>
+                    <div class="w-14 h-14 rounded-xl bg-gradient-to-br from-tesla-success/20 to-tesla-success/30 flex items-center justify-center animate-pulse-glow">
+                        <i class="fas fa-check-circle text-tesla-success text-2xl"></i>
+                    </div>
+                </div>
+                <div class="mt-4 flex items-center gap-2">
+                    <div class="w-2 h-2 rounded-full bg-tesla-success animate-pulse"></div>
+                    <span class="text-xs text-tesla-success">System Operational</span>
+                </div>
+            </div>
+        `;
+    }
+});
+
+function controlProcess(id, action) {
+    fetch(`/api/process/${action}`, {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({id: id})
+    }).then(() => htmx.trigger('#process-list', 'load'));
+}
+</script>
+
+{{end}}

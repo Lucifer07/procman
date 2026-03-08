@@ -1,0 +1,14 @@
+version: '3.8'
+
+services:
+  procman:
+    build: .
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./procman.db:/app/procman.db
+      - ./config.yaml:/app/config.yaml
+      - ./logs:/app/logs
+    environment:
+      - PORT=8080
+    restart: unless-stopped

@@ -1,0 +1,858 @@
+{{define "processes.html"}}
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ProcMan - Process Management</title>
+    <script src="https://unpkg.com/htmx.org@1.9.10"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        tesla: {
+                            bg: '#0b0f19',
+                            dark: '#0d1221',
+                            card: '#111827',
+                            electric: '#00d4ff',
+                            blue: '#2563eb',
+                            cyan: '#06b6d4',
+                            violet: '#8b5cf6',
+                            success: '#10b981',
+                            warning: '#f59e0b',
+                            danger: '#ef4444'
+                        }
+                    },
+                    animation: {
+                        'pulse-glow': 'pulse-glow 2s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+                        'energy': 'energy 2s linear infinite'
+                    },
+                    keyframes: {
+                        'pulse-glow': {
+                            '0%, 100%': { opacity: '1', boxShadow: '0 0 20px rgba(0, 212, 255, 0.5)' },
+                            '50%': { opacity: '0.8', boxShadow: '0 0 10px rgba(0, 212, 255, 0.3)' }
+                        },
+                        'energy': {
+                            '0%': { backgroundPosition: '0% 50%' },
+                            '100%': { backgroundPosition: '200% 50%' }
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;500;600;700&family=Rajdhani:wght@300;400;500;600;700&display=swap');
+
+        body {
+            font-family: 'Rajdhani', sans-serif;
+            background: #0b0f19;
+            background-image:
+                radial-gradient(ellipse at top, rgba(0, 212, 255, 0.05) 0%, transparent 50%),
+                radial-gradient(ellipse at bottom, rgba(139, 92, 246, 0.05) 0%, transparent 50%);
+        }
+
+        .font-tech { font-family: 'Orbitron', sans-serif; }
+
+        .glass-panel {
+            background: rgba(17, 24, 39, 0.6);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(0, 212, 255, 0.2);
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
+        }
+
+
+        .btn-glow {
+            position: relative;
+            overflow: hidden;
+            transition: all 0.3s ease;
+        }
+
+        .btn-glow::after {
+            content: '';
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 0;
+            height: 0;
+            background: rgba(255, 255, 255, 0.2);
+            border-radius: 50%;
+            transform: translate(-50%, -50%);
+            transition: width 0.6s, height 0.6s;
+        }
+
+        .btn-glow:hover::after {
+            width: 300px;
+            height: 300px;
+        }
+
+        .energy-line {
+            height: 2px;
+            background: linear-gradient(90deg, transparent, #00d4ff, #8b5cf6, #00d4ff, transparent);
+            animation: energy 2s linear infinite;
+        }
+
+        .nav-item {
+            position: relative;
+            transition: all 0.3s ease;
+        }
+
+        .nav-item::before {
+            content: '';
+            position: absolute;
+            left: 0;
+            top: 0;
+            bottom: 0;
+            width: 3px;
+            background: linear-gradient(180deg, #00d4ff, #8b5cf6);
+            transform: scaleY(0);
+            transition: transform 0.3s ease;
+        }
+
+        .nav-item:hover::before,
+        .nav-item.active::before {
+            transform: scaleY(1);
+        }
+
+        .input-tech {
+            background: rgba(17, 24, 39, 0.8);
+            border: 1px solid rgba(0, 212, 255, 0.3);
+            transition: all 0.3s ease;
+        }
+
+        .input-tech:focus {
+            border-color: #00d4ff;
+            box-shadow: 0 0 20px rgba(0, 212, 255, 0.3);
+            outline: none;
+        }
+
+        .scrollbar-tech::-webkit-scrollbar {
+            width: 8px;
+        }
+
+        .scrollbar-tech::-webkit-scrollbar-track {
+            background: rgba(17, 24, 39, 0.5);
+        }
+
+        .scrollbar-tech::-webkit-scrollbar-thumb {
+            background: linear-gradient(180deg, #00d4ff, #8b5cf6);
+            border-radius: 4px;
+        }
+
+        .status-running {
+            background: linear-gradient(135deg, rgba(16, 185, 129, 0.2) 0%, rgba(6, 182, 212, 0.2) 100%);
+            border: 1px solid rgba(16, 185, 129, 0.5);
+            color: #10b981;
+            box-shadow: 0 0 10px rgba(16, 185, 129, 0.3);
+        }
+
+        .status-stopped {
+            background: linear-gradient(135deg, rgba(107, 114, 128, 0.2) 0%, rgba(75, 85, 99, 0.2) 100%);
+            border: 1px solid rgba(107, 114, 128, 0.5);
+            color: #9ca3af;
+            box-shadow: 0 0 10px rgba(107, 114, 128, 0.2);
+        }
+
+        .status-failed {
+            background: linear-gradient(135deg, rgba(239, 68, 68, 0.2) 0%, rgba(220, 38, 38, 0.2) 100%);
+            border: 1px solid rgba(239, 68, 68, 0.5);
+            color: #ef4444;
+            box-shadow: 0 0 10px rgba(239, 68, 68, 0.3);
+        }
+
+        .status-starting {
+            background: linear-gradient(135deg, rgba(245, 158, 11, 0.2) 0%, rgba(217, 119, 6, 0.2) 100%);
+            border: 1px solid rgba(245, 158, 11, 0.5);
+            color: #f59e0b;
+            box-shadow: 0 0 10px rgba(245, 158, 11, 0.3);
+            animation: pulse-glow 2s infinite;
+        }
+    </style>
+</head>
+<body class="bg-tesla-bg text-gray-100 min-h-screen">
+    <div class="flex h-screen overflow-hidden">
+        <aside class="w-64 glass-panel border-r border-tesla-cyan/20 flex flex-col z-40">
+            <div class="p-6 border-b border-tesla-cyan/20">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-lg bg-gradient-to-br from-tesla-electric to-tesla-violet flex items-center justify-center animate-pulse-glow">
+                        <i class="fas fa-bolt text-white text-xl"></i>
+                    </div>
+                    <div>
+                        <h1 class="text-xl font-bold font-tech text-white">PROC<span class="text-tesla-electric">MAN</span></h1>
+                        <p class="text-xs text-tesla-cyan/70 tracking-wider">APP PROCESS MANAGEMENT</p>
+                    </div>
+                </div>
+            </div>
+
+            <nav class="flex-1 py-6 space-y-2 px-3">
+                <a href="/" class="nav-item flex items-center gap-4 px-4 py-3 rounded-lg text-gray-300 hover:text-white hover:bg-tesla-electric/10 transition-all group">
+                    <div class="w-8 h-8 rounded bg-tesla-cyan/10 flex items-center justify-center group-hover:bg-tesla-electric/20 transition-all">
+                        <i class="fas fa-chart-line text-tesla-cyan group-hover:text-tesla-electric transition-colors"></i>
+                    </div>
+                    <span class="font-medium">Dashboard</span>
+                </a>
+
+                <a href="/processes" class="nav-item active flex items-center gap-4 px-4 py-3 rounded-lg text-white bg-tesla-electric/10 border border-tesla-electric/30">
+                    <div class="w-8 h-8 rounded bg-tesla-electric/20 flex items-center justify-center">
+                        <i class="fas fa-server text-tesla-electric"></i>
+                    </div>
+                    <span class="font-medium">Processes</span>
+                </a>
+
+                <div class="pt-6 pb-2 px-4">
+                    <p class="text-xs text-gray-500 uppercase tracking-wider font-semibold">System Status</p>
+                </div>
+
+                <div class="px-4 space-y-3">
+                    <div class="flex items-center gap-3 p-3 rounded-lg bg-tesla-success/10 border border-tesla-success/30">
+                        <div class="w-2 h-2 rounded-full bg-tesla-success animate-pulse"></div>
+                        <span class="text-sm text-tesla-success">System Online</span>
+                    </div>
+                    <div class="flex items-center gap-3 text-sm text-gray-400">
+                        <i class="fas fa-circle-info text-tesla-cyan/70"></i>
+                        <span>v1.0.0 Tesla Edition</span>
+                    </div>
+                </div>
+            </nav>
+
+            <div class="p-4 border-t border-tesla-cyan/20">
+                <div class="glass-panel rounded-lg p-4">
+                    <div class="flex items-center gap-2 mb-2">
+                        <i class="fas fa-plug text-tesla-electric"></i>
+                        <span class="text-xs text-gray-400">Power Status</span>
+                    </div>
+                    <div class="text-2xl font-bold font-tech text-tesla-electric">
+                        <i class="fas fa-bolt animate-pulse"></i> ACTIVE
+                    </div>
+                </div>
+            </div>
+        </aside>
+
+        <main class="flex-1 overflow-y-auto scrollbar-tech relative">
+            <div class="energy-line fixed top-0 left-64 right-0 z-50"></div>
+            {{template "processes-content" .}}
+        </main>
+    </div>
+</body>
+</html>
+{{end}}
+
+{{define "processes-content"}}
+<div class="p-8">
+    <div class="mb-8 flex justify-between items-center">
+        <div>
+            <h2 class="text-4xl font-bold font-tech text-white mb-2">
+                <i class="fas fa-server text-tesla-electric mr-3"></i>
+                PROCESSES
+            </h2>
+            <p class="text-gray-400 text-lg">Manage and monitor all app processes</p>
+        </div>
+        <button onclick="showAddModal()" class="btn-glow bg-gradient-to-r from-tesla-electric to-tesla-violet text-white px-6 py-3 rounded-xl hover:shadow-lg hover:shadow-tesla-electric/30 transition-all flex items-center gap-3 font-semibold">
+            <i class="fas fa-plus"></i>
+            <span>Add Process</span>
+        </button>
+    </div>
+
+    <div class="grid grid-cols-1 gap-6">
+        {{range .Processes}}
+        <div class="glass-panel rounded-xl p-6 transition-all hover:scale-[1.02] border border-tesla-cyan/20 hover:border-tesla-cyan/40">
+            <div class="flex justify-between items-start">
+                <div class="flex-1">
+                    <div class="flex items-center gap-3 mb-3">
+                        <div class="w-12 h-12 rounded-xl bg-gradient-to-br from-tesla-cyan/20 to-tesla-violet/20 flex items-center justify-center">
+                            <i class="fas fa-cube text-tesla-electric text-xl"></i>
+                        </div>
+                        <div>
+                            <h3 class="text-xl font-semibold font-tech text-white">{{.Name}}</h3>
+                            <span class="px-3 py-1 text-xs font-semibold rounded-full status-{{.Status}} uppercase tracking-wider">
+                                {{.Status}}
+                            </span>
+                            {{if .Group}}
+                            <span class="px-2 py-1 text-xs bg-tesla-cyan/10 text-tesla-cyan rounded ml-2 border border-tesla-cyan/30">
+                                <i class="fas fa-folder mr-1"></i>{{.Group}}
+                            </span>
+                            {{end}}
+                        </div>
+                    </div>
+                    <p class="text-gray-400 text-sm mb-4 font-mono bg-tesla-dark/50 px-3 py-2 rounded-lg border border-tesla-cyan/10">
+                        <i class="fas fa-terminal text-tesla-electric/70 mr-2"></i>{{.Command}}
+                    </p>
+
+                    <div class="grid grid-cols-2 md:grid-cols-5 gap-4 text-sm">
+                        <div class="flex items-center gap-2 p-3 rounded-lg bg-tesla-dark/30 border border-tesla-cyan/10">
+                            <i class="fas fa-microchip text-tesla-cyan/70"></i>
+                            <div>
+                                <p class="text-gray-500 text-xs">PID</p>
+                                <p class="font-medium text-gray-300">{{if .PID}}{{.PID}}{{else}}-{{end}}</p>
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-2 p-3 rounded-lg bg-tesla-dark/30 border border-tesla-cyan/10">
+                            <i class="fas fa-redo text-tesla-violet/70"></i>
+                            <div>
+                                <p class="text-gray-500 text-xs">Restarts</p>
+                                <p class="font-medium text-gray-300">{{.RestartCount}}/{{.MaxRestarts}}</p>
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-2 p-3 rounded-lg bg-tesla-dark/30 border border-tesla-cyan/10">
+                            <i class="fas fa-sync text-tesla-warning/70"></i>
+                            <div>
+                                <p class="text-gray-500 text-xs">Auto-restart</p>
+                                <p class="font-medium text-gray-300">{{if .AutoRestart}}<i class="fas fa-check-circle text-tesla-success"></i>{{else}}<i class="fas fa-times-circle text-tesla-danger"></i>{{end}}</p>
+                            </div>
+                        </div>
+                        {{if .PID}}
+                        {{$metrics := $.Monitor.GetMetrics .ID}}
+                        {{if $metrics}}
+                        <div class="flex items-center gap-2 p-3 rounded-lg bg-tesla-dark/30 border border-tesla-cyan/10">
+                            <i class="fas fa-microchip text-tesla-electric/70"></i>
+                            <div>
+                                <p class="text-gray-500 text-xs">CPU</p>
+                                <p class="font-medium text-tesla-electric">{{printf "%.1f" $metrics.CPUPercent}}%</p>
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-2 p-3 rounded-lg bg-tesla-dark/30 border border-tesla-cyan/10">
+                            <i class="fas fa-memory text-tesla-violet/70"></i>
+                            <div>
+                                <p class="text-gray-500 text-xs">Memory</p>
+                                <p class="font-medium text-tesla-violet">{{printf "%.0f" $metrics.MemoryMB}}MB</p>
+                            </div>
+                        </div>
+                        {{end}}
+                        {{end}}
+                    </div>
+                </div>
+
+                <div class="flex gap-2 ml-4">
+                    <button
+                        onclick="controlProcess({{.ID}}, 'start')"
+                        {{if eq .Status "running"}}disabled{{end}}
+                        class="w-10 h-10 rounded-xl bg-tesla-success/20 text-tesla-success hover:bg-tesla-success/30 hover:scale-110 transition-all flex items-center justify-center {{if eq .Status "running"}}opacity-50 cursor-not-allowed{{end}}"
+                        title="Start Process">
+                        <i class="fas fa-play text-sm"></i>
+                    </button>
+                    <button
+                        onclick="controlProcess({{.ID}}, 'stop')"
+                        {{if ne .Status "running"}}disabled{{end}}
+                        class="w-10 h-10 rounded-xl bg-tesla-danger/20 text-tesla-danger hover:bg-tesla-danger/30 hover:scale-110 transition-all flex items-center justify-center {{if ne .Status "running"}}opacity-50 cursor-not-allowed{{end}}"
+                        title="Stop Process">
+                        <i class="fas fa-stop text-sm"></i>
+                    </button>
+                    <button
+                        onclick="controlProcess({{.ID}}, 'restart')"
+                        {{if ne .Status "running"}}disabled{{end}}
+                        class="w-10 h-10 rounded-xl bg-tesla-violet/20 text-tesla-violet hover:bg-tesla-violet/30 hover:scale-110 transition-all flex items-center justify-center {{if ne .Status "running"}}opacity-50 cursor-not-allowed{{end}}"
+                        title="Restart Process">
+                        <i class="fas fa-redo text-sm"></i>
+                    </button>
+                    <a href="/process/{{.ID}}"
+                       class="w-10 h-10 rounded-xl bg-tesla-cyan/20 text-tesla-cyan hover:bg-tesla-cyan/30 hover:scale-110 transition-all flex items-center justify-center"
+                       title="View Logs & Details">
+                        <i class="fas fa-file-alt text-sm"></i>
+                    </a>
+                    <button
+                        onclick="showEditModal({{.ID}}, '{{.Name}}', `{{.Command}}`, '{{.WorkingDir}}', {{.AutoRestart}}, {{.MaxRestarts}}, {{.RestartDelay}}, '{{.Group}}', '{{.AppLogPath}}', '{{.WebhookURL}}', {{.Env | jsonEncode}})"
+                        class="w-10 h-10 rounded-xl bg-tesla-warning/20 text-tesla-warning hover:bg-tesla-warning/30 hover:scale-110 transition-all flex items-center justify-center"
+                        title="Edit Process">
+                        <i class="fas fa-edit text-sm"></i>
+                    </button>
+                    <button
+                        onclick="deleteProcess({{.ID}})"
+                        class="w-10 h-10 rounded-xl bg-tesla-danger/20 text-tesla-danger hover:bg-tesla-danger/30 hover:scale-110 transition-all flex items-center justify-center"
+                        title="Delete Process">
+                        <i class="fas fa-trash text-sm"></i>
+                    </button>
+                </div>
+            </div>
+        </div>
+        {{else}}
+        <div class="glass-panel rounded-xl p-16 text-center">
+            <div class="w-24 h-24 rounded-full bg-tesla-cyan/10 flex items-center justify-center mx-auto mb-6 animate-pulse-glow">
+                <i class="fas fa-server text-tesla-cyan text-4xl"></i>
+            </div>
+            <h3 class="text-2xl font-bold font-tech text-white mb-2">No Processes Configured</h3>
+            <p class="text-gray-400 mb-6 text-lg">Initialize your app process management system by adding your first process</p>
+            <button onclick="showAddModal()" class="btn-glow bg-gradient-to-r from-tesla-electric to-tesla-violet text-white px-8 py-3 rounded-xl hover:shadow-lg hover:shadow-tesla-electric/30 transition-all flex items-center gap-3 font-semibold mx-auto">
+                <i class="fas fa-plus"></i>
+                <span>Add Your First Process</span>
+            </button>
+        </div>
+        {{end}}
+    </div>
+</div>
+
+<!-- Add Process Modal -->
+<div id="addModal" class="hidden fixed inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center z-50">
+    <div class="glass-panel rounded-2xl p-8 max-w-3xl w-full mx-4 max-h-[90vh] overflow-y-auto scrollbar-tech border border-tesla-cyan/30">
+        <div class="flex items-center justify-between mb-8">
+            <div class="flex items-center gap-3">
+                <div class="w-12 h-12 rounded-xl bg-gradient-to-br from-tesla-electric to-tesla-violet flex items-center justify-center">
+                    <i class="fas fa-plus text-white text-xl"></i>
+                </div>
+                <div>
+                    <h3 class="text-2xl font-bold font-tech text-white">Add New Process</h3>
+                    <p class="text-gray-400 text-sm">Configure a new energy process</p>
+                </div>
+            </div>
+            <button onclick="hideAddModal()" class="w-10 h-10 rounded-lg bg-tesla-cyan/10 text-tesla-cyan hover:bg-tesla-cyan/20 transition-all flex items-center justify-center">
+                <i class="fas fa-times"></i>
+            </button>
+        </div>
+
+        <form id="addForm" onsubmit="addProcess(event)" class="space-y-6">
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div>
+                    <label class="block text-sm font-medium text-gray-300 mb-2 flex items-center gap-2">
+                        <i class="fas fa-tag text-tesla-electric"></i>
+                        Process Name *
+                    </label>
+                    <input type="text" name="name" required
+                           class="input-tech w-full px-4 py-3 rounded-xl text-white placeholder-gray-500"
+                           placeholder="my-service">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-300 mb-2 flex items-center gap-2">
+                        <i class="fas fa-terminal text-tesla-electric"></i>
+                        Command *
+                    </label>
+                    <input type="text" name="command" required
+                           class="input-tech w-full px-4 py-3 rounded-xl text-white placeholder-gray-500 font-mono"
+                           placeholder="python3 -m http.server 8000">
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div>
+                    <label class="block text-sm font-medium text-gray-300 mb-2 flex items-center gap-2">
+                        <i class="fas fa-folder text-tesla-electric"></i>
+                        Working Directory
+                    </label>
+                    <input type="text" name="working_dir"
+                           class="input-tech w-full px-4 py-3 rounded-xl text-white placeholder-gray-500 font-mono"
+                           placeholder="/path/to/directory">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-300 mb-2 flex items-center gap-2">
+                        <i class="fas fa-layer-group text-tesla-electric"></i>
+                        Group
+                    </label>
+                    <input type="text" name="group"
+                           class="input-tech w-full px-4 py-3 rounded-xl text-white placeholder-gray-500"
+                           placeholder="web-services">
+                </div>
+            </div>
+
+            <div>
+                <label class="block text-sm font-medium text-gray-300 mb-2 flex items-center gap-2">
+                    <i class="fas fa-file-alt text-tesla-electric"></i>
+                    App Log Path
+                </label>
+                 <input type="text" name="app_log_path"
+                        class="input-tech w-full px-4 py-3 rounded-xl text-white placeholder-gray-500 font-mono"
+                        placeholder="/path/to/app.log">
+                 <p class="text-xs text-gray-500 mt-2"><i class="fas fa-info-circle mr-1"></i>Optional: Path to application's own log file for real-time monitoring</p>
+             </div>
+
+             <div>
+                 <label class="block text-sm font-medium text-gray-300 mb-2 flex items-center gap-2">
+                     <i class="fas fa-bell text-tesla-electric"></i>
+                     Webhook URL
+                 </label>
+                 <input type="url" name="webhook_url"
+                        class="input-tech w-full px-4 py-3 rounded-xl text-white placeholder-gray-500 font-mono"
+                        placeholder="https://hooks.slack.com/services/...">
+                 <p class="text-xs text-gray-500 mt-2"><i class="fas fa-info-circle mr-1"></i>Optional: URL to send process events (start/stop/crash/restart)</p>
+             </div>
+
+             <div>
+                 <label class="block text-sm font-medium text-gray-300 mb-2 flex items-center gap-2">
+                     <i class="fas fa-cogs text-tesla-electric"></i>
+                     Environment Variables
+                 </label>
+                <div class="flex gap-2 mb-3">
+                    <button type="button" onclick="loadEnvFile('add')"
+                            class="btn-glow bg-tesla-electric/20 border border-tesla-electric/30 text-tesla-electric px-4 py-2 rounded-lg hover:bg-tesla-electric/30 transition-all flex items-center gap-2 text-sm">
+                        <i class="fas fa-folder-open"></i>
+                        Load from .env
+                    </button>
+                    <button type="button" onclick="clearEnv('add')"
+                            class="btn-glow bg-tesla-cyan/10 border border-tesla-cyan/20 text-tesla-cyan px-4 py-2 rounded-lg hover:bg-tesla-cyan/20 transition-all flex items-center gap-2 text-sm">
+                        <i class="fas fa-trash"></i>
+                        Clear
+                    </button>
+                </div>
+                <textarea name="env" id="add_env" rows="4"
+                          class="input-tech w-full px-4 py-3 rounded-xl text-white placeholder-gray-500 font-mono text-sm"
+                          placeholder="KEY1=value1&#10;KEY2=value2&#10;PORT=8080"></textarea>
+                <p class="text-xs text-gray-500 mt-2"><i class="fas fa-keyboard mr-1"></i>One per line, format: KEY=value</p>
+            </div>
+
+            <div class="grid grid-cols-2 md:grid-cols-3 gap-6">
+                <div>
+                    <label class="block text-sm font-medium text-gray-300 mb-2 flex items-center gap-2">
+                        <i class="fas fa-redo text-tesla-electric"></i>
+                        Max Restarts
+                    </label>
+                    <input type="number" name="max_restarts" value="3" min="0"
+                           class="input-tech w-full px-4 py-3 rounded-xl text-white">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-300 mb-2 flex items-center gap-2">
+                        <i class="fas fa-clock text-tesla-electric"></i>
+                        Restart Delay (s)
+                    </label>
+                    <input type="number" name="restart_delay" value="5" min="0"
+                           class="input-tech w-full px-4 py-3 rounded-xl text-white">
+                </div>
+                <div class="flex items-end">
+                    <label class="flex items-center gap-3 p-4 rounded-xl bg-tesla-dark/30 border border-tesla-cyan/10 cursor-pointer hover:border-tesla-cyan/30 transition-all">
+                        <input type="checkbox" name="autorestart" checked class="w-5 h-5 rounded border-tesla-cyan/30 bg-tesla-dark text-tesla-electric focus:ring-tesla-electric focus:ring-offset-0">
+                        <div>
+                            <p class="text-sm font-medium text-gray-300">Auto Restart</p>
+                            <p class="text-xs text-gray-500">Restart on crash</p>
+                        </div>
+                    </label>
+                </div>
+            </div>
+
+            <div class="flex gap-4 pt-4 border-t border-tesla-cyan/20">
+                <button type="submit" class="btn-glow flex-1 bg-gradient-to-r from-tesla-electric to-tesla-violet text-white px-6 py-3 rounded-xl hover:shadow-lg hover:shadow-tesla-electric/30 transition-all flex items-center justify-center gap-3 font-semibold">
+                    <i class="fas fa-plus"></i>
+                    <span>Add Process</span>
+                </button>
+                <button type="button" onclick="hideAddModal()" class="btn-glow flex-1 bg-tesla-cyan/10 border border-tesla-cyan/20 text-tesla-cyan px-6 py-3 rounded-xl hover:bg-tesla-cyan/20 transition-all flex items-center justify-center gap-3 font-semibold">
+                    <i class="fas fa-times"></i>
+                    <span>Cancel</span>
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Edit Process Modal -->
+<div id="editModal" class="hidden fixed inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center z-50">
+    <div class="glass-panel rounded-2xl p-8 max-w-3xl w-full mx-4 max-h-[90vh] overflow-y-auto scrollbar-tech border border-tesla-cyan/30">
+        <div class="flex items-center justify-between mb-8">
+            <div class="flex items-center gap-3">
+                <div class="w-12 h-12 rounded-xl bg-gradient-to-br from-tesla-violet to-tesla-cyan flex items-center justify-center">
+                    <i class="fas fa-edit text-white text-xl"></i>
+                </div>
+                <div>
+                    <h3 class="text-2xl font-bold font-tech text-white">Edit Process</h3>
+                    <p class="text-gray-400 text-sm">Modify process configuration</p>
+                </div>
+            </div>
+            <button onclick="hideEditModal()" class="w-10 h-10 rounded-lg bg-tesla-cyan/10 text-tesla-cyan hover:bg-tesla-cyan/20 transition-all flex items-center justify-center">
+                <i class="fas fa-times"></i>
+            </button>
+        </div>
+
+        <form id="editForm" onsubmit="updateProcess(event)">
+            <input type="hidden" name="id" id="edit_id">
+            <div class="space-y-6">
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-300 mb-2 flex items-center gap-2">
+                            <i class="fas fa-tag text-tesla-electric"></i>
+                            Process Name *
+                        </label>
+                        <input type="text" name="name" id="edit_name" required
+                               class="input-tech w-full px-4 py-3 rounded-xl text-white">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-300 mb-2 flex items-center gap-2">
+                            <i class="fas fa-terminal text-tesla-electric"></i>
+                            Command *
+                        </label>
+                        <input type="text" name="command" id="edit_command" required
+                               class="input-tech w-full px-4 py-3 rounded-xl text-white font-mono">
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-300 mb-2 flex items-center gap-2">
+                            <i class="fas fa-folder text-tesla-electric"></i>
+                            Working Directory
+                        </label>
+                        <input type="text" name="working_dir" id="edit_working_dir"
+                               class="input-tech w-full px-4 py-3 rounded-xl text-white font-mono">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-300 mb-2 flex items-center gap-2">
+                            <i class="fas fa-layer-group text-tesla-electric"></i>
+                            Group
+                        </label>
+                        <input type="text" name="group" id="edit_group"
+                               class="input-tech w-full px-4 py-3 rounded-xl text-white">
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-sm font-medium text-gray-300 mb-2 flex items-center gap-2">
+                        <i class="fas fa-file-alt text-tesla-electric"></i>
+                        App Log Path
+                    </label>
+                     <input type="text" name="app_log_path" id="edit_app_log_path"
+                            class="input-tech w-full px-4 py-3 rounded-xl text-white font-mono">
+                     <p class="text-xs text-gray-500 mt-2"><i class="fas fa-info-circle mr-1"></i>Optional: Path to application's own log file for real-time monitoring</p>
+                 </div>
+
+                 <div>
+                     <label class="block text-sm font-medium text-gray-300 mb-2 flex items-center gap-2">
+                         <i class="fas fa-bell text-tesla-electric"></i>
+                         Webhook URL
+                     </label>
+                     <input type="url" name="webhook_url" id="edit_webhook_url"
+                            class="input-tech w-full px-4 py-3 rounded-xl text-white font-mono"
+                            placeholder="https://hooks.slack.com/services/...">
+                     <p class="text-xs text-gray-500 mt-2"><i class="fas fa-info-circle mr-1"></i>Optional: URL to send process events (start/stop/crash/restart)</p>
+                 </div>
+
+                 <div>
+                     <label class="block text-sm font-medium text-gray-300 mb-2 flex items-center gap-2">
+                         <i class="fas fa-cogs text-tesla-electric"></i>
+                         Environment Variables
+                     </label>
+                    <div class="flex gap-2 mb-3">
+                        <button type="button" onclick="loadEnvFile('edit')"
+                                class="btn-glow bg-tesla-electric/20 border border-tesla-electric/30 text-tesla-electric px-4 py-2 rounded-lg hover:bg-tesla-electric/30 transition-all flex items-center gap-2 text-sm">
+                            <i class="fas fa-folder-open"></i>
+                            Load from .env
+                        </button>
+                        <button type="button" onclick="clearEnv('edit')"
+                                class="btn-glow bg-tesla-cyan/10 border border-tesla-cyan/20 text-tesla-cyan px-4 py-2 rounded-lg hover:bg-tesla-cyan/20 transition-all flex items-center gap-2 text-sm">
+                            <i class="fas fa-trash"></i>
+                            Clear
+                        </button>
+                    </div>
+                    <textarea name="env" id="edit_env" rows="4"
+                              class="input-tech w-full px-4 py-3 rounded-xl text-white font-mono text-sm"
+                              placeholder="KEY1=value1&#10;KEY2=value2&#10;PORT=8080"></textarea>
+                    <p class="text-xs text-gray-500 mt-2"><i class="fas fa-keyboard mr-1"></i>One per line, format: KEY=value. Auto-loads from working_dir/.env on start</p>
+                </div>
+
+                <div class="grid grid-cols-2 md:grid-cols-3 gap-6">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-300 mb-2 flex items-center gap-2">
+                            <i class="fas fa-redo text-tesla-electric"></i>
+                            Max Restarts
+                        </label>
+                        <input type="number" name="max_restarts" id="edit_max_restarts" min="0"
+                               class="input-tech w-full px-4 py-3 rounded-xl text-white">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-300 mb-2 flex items-center gap-2">
+                            <i class="fas fa-clock text-tesla-electric"></i>
+                            Restart Delay (s)
+                        </label>
+                        <input type="number" name="restart_delay" id="edit_restart_delay" min="0"
+                               class="input-tech w-full px-4 py-3 rounded-xl text-white">
+                    </div>
+                    <div class="flex items-end">
+                        <label class="flex items-center gap-3 p-4 rounded-xl bg-tesla-dark/30 border border-tesla-cyan/10 cursor-pointer hover:border-tesla-cyan/30 transition-all">
+                            <input type="checkbox" name="autorestart" id="edit_autorestart" class="w-5 h-5 rounded border-tesla-cyan/30 bg-tesla-dark text-tesla-electric focus:ring-tesla-electric focus:ring-offset-0">
+                            <div>
+                                <p class="text-sm font-medium text-gray-300">Auto Restart</p>
+                                <p class="text-xs text-gray-500">Restart on crash</p>
+                            </div>
+                        </label>
+                    </div>
+                </div>
+
+                <div class="flex gap-4 pt-4 border-t border-tesla-cyan/20">
+                    <button type="submit" class="btn-glow flex-1 bg-gradient-to-r from-tesla-violet to-tesla-cyan text-white px-6 py-3 rounded-xl hover:shadow-lg hover:shadow-tesla-violet/30 transition-all flex items-center justify-center gap-3 font-semibold">
+                        <i class="fas fa-save"></i>
+                        <span>Update Process</span>
+                    </button>
+                    <button type="button" onclick="hideEditModal()" class="btn-glow flex-1 bg-tesla-cyan/10 border border-tesla-cyan/20 text-tesla-cyan px-6 py-3 rounded-xl hover:bg-tesla-cyan/20 transition-all flex items-center justify-center gap-3 font-semibold">
+                        <i class="fas fa-times"></i>
+                        <span>Cancel</span>
+                    </button>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+function controlProcess(id, action) {
+    fetch(`/api/process/${action}`, {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({id: id})
+    }).then(() => {
+        setTimeout(() => location.reload(), 500);
+    });
+}
+
+function showAddModal() {
+    document.getElementById('addModal').classList.remove('hidden');
+}
+
+function hideAddModal() {
+    document.getElementById('addModal').classList.add('hidden');
+}
+
+function showEditModal(id, name, command, workingDir, autoRestart, maxRestarts, restartDelay, group, appLogPath, webhookURL, env) {
+    document.getElementById('edit_id').value = id;
+    document.getElementById('edit_name').value = name;
+    document.getElementById('edit_command').value = command;
+    document.getElementById('edit_working_dir').value = workingDir;
+    document.getElementById('edit_group').value = group;
+    document.getElementById('edit_app_log_path').value = appLogPath;
+    document.getElementById('edit_webhook_url').value = webhookURL || '';
+    document.getElementById('edit_max_restarts').value = maxRestarts;
+    document.getElementById('edit_restart_delay').value = restartDelay;
+    document.getElementById('edit_autorestart').checked = autoRestart;
+
+    let envStr = '';
+    if (env && typeof env === 'object') {
+        envStr = Object.entries(env).map(([k, v]) => `${k}=${v}`).join('\n');
+    }
+    document.getElementById('edit_env').value = envStr;
+
+    document.getElementById('editModal').classList.remove('hidden');
+}
+
+function hideEditModal() {
+    document.getElementById('editModal').classList.add('hidden');
+}
+
+function addProcess(e) {
+    e.preventDefault();
+    const form = e.target;
+
+    const envLines = form.env.value.trim().split('\n');
+    const env = {};
+    envLines.forEach(line => {
+        if (line.trim()) {
+            const [key, ...valueParts] = line.split('=');
+            if (key) {
+                env[key.trim()] = valueParts.join('=').trim();
+            }
+        }
+    });
+
+    const data = {
+        name: form.name.value,
+        command: form.command.value,
+        working_dir: form.working_dir.value,
+        group: form.group.value,
+        app_log_path: form.app_log_path.value,
+        webhook_url: form.webhook_url.value,
+        autorestart: form.autorestart.checked,
+        max_restarts: parseInt(form.max_restarts.value),
+        restart_delay: parseInt(form.restart_delay.value),
+        env: env
+    };
+
+    fetch('/api/process', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify(data)
+    }).then(() => location.reload());
+}
+
+function updateProcess(e) {
+    e.preventDefault();
+    const form = e.target;
+    const id = form.id.value;
+
+    const envLines = form.env.value.trim().split('\n');
+    const env = {};
+    envLines.forEach(line => {
+        if (line.trim()) {
+            const [key, ...valueParts] = line.split('=');
+            if (key) {
+                env[key.trim()] = valueParts.join('=').trim();
+            }
+        }
+    });
+
+    const data = {
+        name: form.name.value,
+        command: form.command.value,
+        working_dir: form.working_dir.value,
+        group: form.group.value,
+        app_log_path: form.app_log_path.value,
+        webhook_url: form.webhook_url.value,
+        autorestart: form.autorestart.checked,
+        max_restarts: parseInt(form.max_restarts.value),
+        restart_delay: parseInt(form.restart_delay.value),
+        env: env
+    };
+
+    fetch(`/api/process/${id}`, {
+        method: 'PUT',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify(data)
+    }).then(() => location.reload());
+}
+
+function deleteProcess(id) {
+    if (confirm('Are you sure you want to delete this process? This action cannot be undone.')) {
+        fetch(`/api/process/${id}`, {
+            method: 'DELETE'
+        }).then(() => location.reload());
+    }
+}
+
+function loadEnvFile(formType) {
+    const workingDirField = formType === 'add' ?
+        document.querySelector('#addForm input[name="working_dir"]') :
+        document.getElementById('edit_working_dir');
+
+    const workingDir = workingDirField.value.trim();
+
+    if (!workingDir) {
+        alert('Please enter a Working Directory first');
+        workingDirField.focus();
+        return;
+    }
+
+    const envFilePath = workingDir + '/.env';
+
+    fetch('/api/load-env', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({file_path: envFilePath})
+    })
+    .then(r => r.json())
+    .then(data => {
+        if (data.env) {
+            const envTextarea = formType === 'add' ?
+                document.getElementById('add_env') :
+                document.getElementById('edit_env');
+
+            const envStr = Object.entries(data.env).map(([k, v]) => `${k}=${v}`).join('\n');
+
+            const existing = envTextarea.value.trim();
+            if (existing) {
+                envTextarea.value = existing + '\n' + envStr;
+            } else {
+                envTextarea.value = envStr;
+            }
+
+            alert(`✅ Loaded ${data.count} variables from ${envFilePath}`);
+        }
+    })
+    .catch(err => {
+        alert(`❌ Failed to load .env file: ${err.message || 'File not found'}`);
+    });
+}
+
+function clearEnv(formType) {
+    const envTextarea = formType === 'add' ?
+        document.getElementById('add_env') :
+        document.getElementById('edit_env');
+
+    if (confirm('Clear all environment variables?')) {
+        envTextarea.value = '';
+    }
+}
+</script>
+{{end}}

@@ -1,0 +1,63 @@
+# Sample Process Configurations for ProcMan
+
+processes:
+  # Simple HTTP server
+  - name: python-http-server
+    command: python3 -m http.server 8000
+    working_dir: /tmp
+    autorestart: true
+    max_restarts: 5
+    restart_delay: 3
+    env:
+      PORT: "8000"
+    group: web-servers
+
+  # Long-running script
+  - name: log-generator
+    command: bash -c 'while true; do echo "Log entry at $(date)"; sleep 5; done'
+    autorestart: true
+    max_restarts: 10
+    restart_delay: 2
+    group: utilities
+
+  # Node.js application (example)
+  - name: node-app
+    command: node server.js
+    working_dir: /app/node-app
+    autorestart: true
+    max_restarts: 3
+    restart_delay: 5
+    env:
+      NODE_ENV: production
+      PORT: "3000"
+    group: web-servers
+
+  # Python worker (example)
+  - name: python-worker
+    command: python3 worker.py
+    working_dir: /app/workers
+    autorestart: true
+    max_restarts: 5
+    restart_delay: 10
+    env:
+      WORKER_ID: "1"
+      QUEUE_NAME: tasks
+      LOG_LEVEL: info
+    group: workers
+
+  # Redis server (example)
+  - name: redis-server
+    command: redis-server --port 6379
+    working_dir: /var/lib/redis
+    autorestart: true
+    max_restarts: 3
+    restart_delay: 5
+    group: databases
+
+  # Monitoring script
+  - name: system-monitor
+    command: bash -c 'while true; do echo "CPU: $(top -bn1 | grep "Cpu(s)" | awk "{print $2}") | Memory: $(free -m | awk "NR==2{print $3}") MB"; sleep 10; done'
+    autorestart: true
+    max_restarts: 999
+    restart_delay: 1
+    group: monitoring
